@@ -32,12 +32,14 @@ except ImportError:
 
 log: logging.Logger = logging.getLogger("fasttelethon")
 
+import config
+
 TypeLocation = Union[Document, InputDocumentFileLocation, InputPeerPhotoFileLocation,
                      InputFileLocation, InputPhotoFileLocation]
 
 
-def _get_env_threads() -> Optional[int]:
-    raw = os.getenv("FAST_TELETHON_THREADS", "").strip()
+def _get_config_threads() -> Optional[int]:
+    raw = config.FAST_TELETHON_THREADS.strip()
     if not raw:
         return None
     try:
@@ -207,7 +209,7 @@ class ParallelTransferrer:
     async def init_upload(self, file_id: int, file_size: int, part_size_kb: Optional[float] = None,
                           connection_count: Optional[int] = None) -> Tuple[int, int, bool]:
         if connection_count is None:
-            connection_count = _get_env_threads() or self._get_connection_count(file_size)
+            connection_count = _get_config_threads() or self._get_connection_count(file_size)
         part_size = (part_size_kb or utils.get_appropriated_part_size(file_size)) * 1024
         part_count = (file_size + part_size - 1) // part_size
         is_large = file_size > 10 * 1024 * 1024
@@ -225,7 +227,7 @@ class ParallelTransferrer:
                        part_size_kb: Optional[float] = None,
                        connection_count: Optional[int] = None) -> AsyncGenerator[bytes, None]:
         if connection_count is None:
-            connection_count = _get_env_threads() or self._get_connection_count(file_size)
+            connection_count = _get_config_threads() or self._get_connection_count(file_size)
         part_size = (part_size_kb or utils.get_appropriated_part_size(file_size)) * 1024
         part_count = math.ceil(file_size / part_size)
         log.debug("Starting parallel download: "

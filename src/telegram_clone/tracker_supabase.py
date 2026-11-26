@@ -36,7 +36,6 @@ requires a 'cloned_messages' table in supabase:
 """
 
 import logging
-import os
 import random
 import time
 from datetime import datetime, timezone
@@ -45,16 +44,16 @@ import asyncio
 import httpx
 from supabase import create_client, Client
 
-from config import SUPABASE_URL, SUPABASE_KEY
+import config
 
 log = logging.getLogger("tracker.supabase")
 
 TABLE = "cloned_messages"
 
-DEFAULT_RETRIES = int(os.getenv("SUPABASE_RETRIES", "5"))
-BASE_RETRY_DELAY = float(os.getenv("SUPABASE_RETRY_BASE", "0.5"))
-MAX_RETRY_DELAY = float(os.getenv("SUPABASE_RETRY_MAX", "10.0"))
-RETRY_JITTER_PCT = float(os.getenv("SUPABASE_RETRY_JITTER_PCT", "0.2"))
+DEFAULT_RETRIES = 5
+BASE_RETRY_DELAY = 0.5
+MAX_RETRY_DELAY = 10.0
+RETRY_JITTER_PCT = 0.2
 
 RETRYABLE_EXCS = (
     httpx.RemoteProtocolError,
@@ -69,7 +68,7 @@ RETRYABLE_EXCS = (
 
 class SupabaseTracker:
     def __init__(self):
-        self.client: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        self.client: Client = create_client(config.SUPABASE_URL, config.SUPABASE_KEY)
 
     def _with_retries(self, op_name: str, fn):
         attempts = 0

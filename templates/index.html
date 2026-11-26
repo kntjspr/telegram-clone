@@ -136,6 +136,19 @@
             border-color: var(--accent);
         }
 
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .settings-grid .select-group { margin-bottom: 4px; }
+        .settings-grid input, .settings-grid select {
+            width: 100%; padding: 10px 12px; background: var(--surface-2);
+            border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+            font: inherit; font-size: 0.9rem;
+        }
+        .settings-grid input:focus, .settings-grid select:focus { outline: none; border-color: var(--accent); }
+        .settings-note { color: var(--text-dim); font-size: 0.78rem; margin: 12px 0; }
+        .settings-message { font-size: 0.82rem; color: var(--green); margin-top: 10px; }
+        .login-step { margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; }
+        @media (max-width: 560px) { .settings-grid { grid-template-columns: 1fr; } }
+
         .select-group select:hover {
             border-color: var(--accent);
         }
@@ -559,6 +572,34 @@
             </div>
         </div>
 
+        <div class="card">
+            <div class="card-title">settings</div>
+            <div class="settings-grid">
+                <div class="select-group"><label for="apiId">Telegram API ID</label><input id="apiId" inputmode="numeric" placeholder="From my.telegram.org"></div>
+                <div class="select-group"><label for="apiHash">Telegram API hash</label><input id="apiHash" type="password" autocomplete="new-password" placeholder="Saved securely on this machine"></div>
+                <div class="select-group"><label for="phone">Phone number</label><input id="phone" placeholder="+1234567890"></div>
+                <div class="select-group"><label for="trackerBackend">Tracker storage</label><select id="trackerBackend"><option value="json">JSON file</option><option value="sqlite">SQLite</option><option value="supabase">Supabase</option></select></div>
+                <div class="select-group"><label for="sqliteDb">SQLite database path</label><input id="sqliteDb" placeholder="clone_tracker.db"></div>
+                <div class="select-group"><label for="supabaseUrl">Supabase URL</label><input id="supabaseUrl" placeholder="https://…supabase.co"></div>
+                <div class="select-group"><label for="supabaseKey">Supabase key</label><input id="supabaseKey" type="password" autocomplete="new-password" placeholder="Saved securely on this machine"></div>
+                <div class="select-group"><label for="fastThreads">Parallel transfer threads</label><input id="fastThreads" type="number" min="1" placeholder="Automatic"></div>
+            </div>
+            <p class="settings-note">Telegram credentials are saved in a local settings.json file. Leave a secret blank to keep the saved value.</p>
+            <div class="btn-row"><button class="btn btn-primary" id="saveSettingsBtn" onclick="saveSettings()">save settings &amp; connect</button></div>
+            <div class="settings-message" id="settingsMessage" role="status"></div>
+            <div class="login-step" id="loginStep" hidden>
+                <div class="settings-grid">
+                    <div class="select-group" id="loginCodeGroup"><label for="loginCode">Telegram login code</label><input id="loginCode" autocomplete="one-time-code" inputmode="numeric"></div>
+                    <div class="select-group" id="loginPasswordGroup" hidden><label for="loginPassword">Telegram 2-step verification password</label><input id="loginPassword" type="password" autocomplete="current-password"></div>
+                </div>
+                <button class="btn btn-primary" id="loginBtn" onclick="submitLogin()">verify code</button>
+            </div>
+            <div class="btn-row" style="margin-top:12px;gap:18px;flex-wrap:wrap">
+                <label style="font-size:.8rem;color:var(--text-dim)"><input type="checkbox" id="notifyError"> notify me on errors</label>
+                <label style="font-size:.8rem;color:var(--text-dim)"><input type="checkbox" id="notifyComplete"> notify me on completion</label>
+            </div>
+        </div>
+
         <!-- channel selector -->
         <div class="card" id="configCard">
             <div class="card-title">channels</div>
@@ -684,6 +725,8 @@
             try {
                 const res = await fetch('/api/status');
                 const data = await res.json();
+                if (data.settings) populateSettings(data.settings);
+                showLogin(data.login_state);
 
                 if (data.logged_in) {
                     $('statusDot').classList.add('online');
@@ -719,6 +762,75 @@
             startPolling();
         }
 
+        function populateSettings(s) {
+            $('apiId').value = s.api_id || '';
+            $('phone').value = s.phone || '';
+            $('trackerBackend').value = s.tracker_backend || 'json';
+            $('sqliteDb').value = s.sqlite_db || '';
+            $('supabaseUrl').value = s.supabase_url || '';
+            $('notifyError').checked = !!s.notify_on_error;
+            $('notifyComplete').checked = !!s.notify_on_complete;
+            $('fastThreads').value = s.fast_telethon_threads || '';
+            $('apiHash').placeholder = s.api_hash_set ? 'Saved — blank keeps current value' : 'From my.telegram.org';
+            $('supabaseKey').placeholder = s.supabase_key_set ? 'Saved — blank keeps current value' : 'Supabase key';
+        }
+
+        function showLogin(state) {
+            $('loginStep').hidden = state !== 'code' && state !== 'password';
+            $('loginCodeGroup').hidden = state !== 'code';
+            $('loginPasswordGroup').hidden = state !== 'password';
+            $('loginBtn').hidden = state !== 'code' && state !== 'password';
+            $('loginBtn').textContent = state === 'password' ? 'verify password' : 'verify code';
+            if (state === 'phone') $('settingsMessage').textContent = 'enter your phone number above and save settings to receive a Telegram code';
+        }
+
+        async function submitLogin() {
+            const state = $('loginPasswordGroup').hidden ? 'code' : 'password';
+            const payload = state === 'code' ? {code: $('loginCode').value} : {password: $('loginPassword').value};
+            const button = $('loginBtn');
+            button.disabled = true;
+            $('settingsMessage').textContent = 'verifying…';
+            try {
+                const res = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'login failed');
+                showLogin(data.login_state);
+                if (data.logged_in) {
+                    $('loginCode').value = ''; $('loginPassword').value = '';
+                    $('settingsMessage').textContent = 'Telegram connected';
+                    await loadChannels(); await pollStatus();
+                } else {
+                    $('settingsMessage').textContent = 'code accepted; enter your 2-step verification password';
+                }
+            } catch (e) { $('settingsMessage').textContent = e.message; }
+            finally { button.disabled = false; }
+        }
+
+        async function saveSettings() {
+            const button = $('saveSettingsBtn');
+            const message = $('settingsMessage');
+            button.disabled = true;
+            message.textContent = 'saving and connecting…';
+            const body = {
+                api_id: $('apiId').value, api_hash: $('apiHash').value, phone: $('phone').value,
+                tracker_backend: $('trackerBackend').value, sqlite_db: $('sqliteDb').value,
+                supabase_url: $('supabaseUrl').value, supabase_key: $('supabaseKey').value,
+                notify_on_error: $('notifyError').checked, notify_on_complete: $('notifyComplete').checked,
+                fast_telethon_threads: $('fastThreads').value
+            };
+            try {
+                const res = await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'could not save settings');
+                populateSettings(data.settings);
+                showLogin(data.login_state);
+                $('apiHash').value = ''; $('supabaseKey').value = '';
+                $('settingsMessage').textContent = data.logged_in ? 'saved and connected to Telegram' : data.login_state === 'code' || data.login_state === 'password' ? 'saved; enter the Telegram sign-in details below' : data.login_state === 'phone' ? 'enter your phone number above and save settings to receive a Telegram code' : 'saved; add API ID and hash to connect';
+                if (data.logged_in) { await loadChannels(); await pollStatus(); }
+            } catch (e) { message.textContent = e.message; }
+            finally { button.disabled = false; }
+        }
+
         async function loadChannels() {
             try {
                 const res = await fetch('/api/channels');
@@ -732,6 +844,8 @@
                     const placeholder = '<option value="">— select channel —</option>';
                     $('sourceSelect').innerHTML = placeholder + opts;
                     $('destSelect').innerHTML = placeholder + opts;
+                    $('sourceSelect').value = data.source || '';
+                    $('destSelect').value = data.dest || '';
 
                     if (!jobRunning) {
                         $('startBtn').disabled = false;
@@ -754,6 +868,14 @@
             try {
                 const res = await fetch('/api/status');
                 const data = await res.json();
+
+                if (data.logged_in && data.user) {
+                    $('statusDot').classList.add('online');
+                    $('statusText').textContent = `@${data.user.username || data.user.name}`;
+                } else {
+                    $('statusDot').classList.remove('online');
+                    $('statusText').textContent = 'not connected';
+                }
 
                 if (data.tracker) {
                     $('trackerTotal').textContent = data.tracker.total_cloned;

@@ -8,11 +8,12 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-from config import SQLITE_DB
+import config
 
 
 class SqliteTracker:
-    def __init__(self, db_path: str = SQLITE_DB):
+    def __init__(self, db_path: str | None = None):
+        db_path = db_path or config.SQLITE_DB
         self.db_path = db_path
         self._local = threading.local()
         self._init_db()

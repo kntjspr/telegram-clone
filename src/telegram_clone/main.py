@@ -11,7 +11,8 @@ from telethon import TelegramClient
 from telethon.tl.types import Channel
 from tqdm import tqdm
 
-from config import API_ID, API_HASH, PHONE, SOURCE_CHANNEL, DEST_CHANNEL, SESSION_FILE
+import config
+from config import SESSION_FILE
 from tracker import create_tracker
 from cloner import clone_channel
 
@@ -132,19 +133,19 @@ def _make_cli_progress():
 
 
 async def run():
-    if not API_ID or not API_HASH:
+    if not config.API_ID or not config.API_HASH:
         log.error("API_ID and API_HASH are required. get them from https://my.telegram.org")
-        log.error("copy .env.example to .env and fill in your credentials")
+        log.error("open the web interface and enter your Telegram credentials in Settings")
         sys.exit(1)
 
-    client = TelegramClient(SESSION_FILE, API_ID, API_HASH)
-    await client.start(phone=PHONE if PHONE else lambda: input("phone number: "))
+    client = TelegramClient(SESSION_FILE, config.API_ID, config.API_HASH)
+    await client.start(phone=config.PHONE if config.PHONE else lambda: input("phone number: "))
 
     me = await client.get_me()
     log.info(f"logged in as {me.first_name} (@{me.username})")
 
-    source = await pick_channel(client, "source channel (clone FROM)", SOURCE_CHANNEL)
-    dest = await pick_channel(client, "destination channel (clone TO)", DEST_CHANNEL)
+    source = await pick_channel(client, "source channel (clone FROM)", config.SOURCE_CHANNEL)
+    dest = await pick_channel(client, "destination channel (clone TO)", config.DEST_CHANNEL)
 
     if str(source) == str(dest):
         log.error("source and dest are the same channel, that's a loop my guy")

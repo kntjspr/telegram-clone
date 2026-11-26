@@ -1,5 +1,5 @@
 """
-tracker factory — picks the right backend based on TRACKER_BACKEND env var.
+tracker factory — picks the backend from persisted application settings.
 all backends share the same interface:
   - is_cloned(channel_id, message_id) -> bool
   - mark_cloned(channel_id, message_id, filename, media_type)
@@ -12,14 +12,14 @@ import os
 import tempfile
 from datetime import datetime, timezone
 
-from config import TRACKER_BACKEND, TRACKER_FILE
+import config
 
 
 class CloneTracker:
     """json-backed tracker (default). kept here for backwards compat."""
 
-    def __init__(self, path: str = TRACKER_FILE):
-        self.path = path
+    def __init__(self, path: str | None = None):
+        self.path = path or config.TRACKER_FILE
         self.data: dict = self._load()
 
     def _load(self) -> dict:
@@ -118,7 +118,7 @@ class CloneTracker:
 
 def create_tracker():
     """factory — returns the right tracker based on TRACKER_BACKEND config."""
-    backend = TRACKER_BACKEND.lower()
+    backend = config.TRACKER_BACKEND.lower()
 
     if backend == "sqlite":
         from tracker_sqlite import SqliteTracker

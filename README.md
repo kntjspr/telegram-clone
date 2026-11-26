@@ -28,7 +28,7 @@ The script will:
 - install git if missing (via winget or direct download)
 - install python 3.12+ and uv if missing
 - clone this repo to `~/telegram-clone`
-- walk you through filling in your `.env` (API keys, channels, etc.)
+- launch the web interface so you can enter credentials and settings in the browser
 - install all dependencies and launch the web interface at `http://localhost:5000`
 
 
@@ -41,7 +41,7 @@ Using `uv`:
 uv sync
 ```
 
-Set up your `.env` file from `.env.example` with your Telegram API credentials and other settings.
+Launch the web interface and enter your Telegram API credentials in the Settings panel. Settings are saved locally to `src/telegram_clone/settings.json`; no `.env` file is needed. Keep this file private because it contains your Telegram API hash and other settings.
 
 ## Usage
 
@@ -51,7 +51,7 @@ By default, the application runs the web interface.
 uv run src/telegram_clone/main.py
 ```
 
-Access the web panel at `http://localhost:5000` (or the configured `WEB_PORT`).
+Open the web panel at `http://localhost:5000` and enter your Telegram API credentials in Settings. Settings, Telegram login session, downloaded media, and clone tracking data are stored under `src/telegram_clone/` (downloads and JSON tracking data are created as needed).
 
 If you prefer the command-line interface, pass the `--cli` flag.
 
@@ -61,7 +61,7 @@ uv run src/telegram_clone/main.py --cli
 
 ## Docker Usage
 
-You can run the application using Docker on both Linux and Windows. Ensure you have Docker installed and running.
+You can run the application using Docker on Linux, macOS, or Windows. Docker must be installed and running. The web interface stores settings and the Telegram login session under `/app/src/telegram_clone`, so mount that directory to keep them when you remove or recreate the container. No `.env` file is required; enter credentials in the Settings panel.
 
 ### 1. Build the image
 **Linux / macOS**
@@ -74,31 +74,38 @@ docker build -t telegram-clone .
 docker build -t telegram-clone .
 ```
 
-### 2. Run the container
-You need to pass your `.env` file, publish the web port, and mount a volume for your Telegram session and database files to persist data.
+### 2. Run the web interface
 
 **Linux / macOS**
 ```bash
 docker run -it --rm \
-  --env-file .env \
   -p 5000:5000 \
-  -v $(pwd):/app \
+  -v telegram-clone-data:/app/src/telegram_clone \
   telegram-clone
 ```
 
 **Windows (PowerShell)**
 ```powershell
 docker run -it --rm `
-  --env-file .env `
   -p 5000:5000 `
-  -v ${PWD}:/app `
+  -v telegram-clone-data:/app/src/telegram_clone `
   telegram-clone
 ```
 
-To run the command-line interface via Docker, append the `--cli` flag to the run command.
+Open `http://localhost:5000` and enter your Telegram API credentials in Settings. Docker's named volume `telegram-clone-data` preserves settings, the Telegram session, and local tracking data between runs. To use a folder in the current directory instead, replace the volume option with `-v "$(pwd)/telegram-clone-data:/app/src/telegram_clone"` on Linux/macOS or `-v "${PWD}/telegram-clone-data:/app/src/telegram_clone"` in PowerShell.
+
+To run the command-line interface via Docker, use the same volume mount and append `--cli`. The CLI does not need a published web port.
+
+**Linux / macOS**
 ```bash
 docker run -it --rm \
-  --env-file .env \
-  -v $(pwd):/app \
+  -v telegram-clone-data:/app/src/telegram_clone \
+  telegram-clone --cli
+```
+
+**Windows (PowerShell)**
+```powershell
+docker run -it --rm `
+  -v telegram-clone-data:/app/src/telegram_clone `
   telegram-clone --cli
 ```

@@ -1,4 +1,6 @@
 .env
+src/telegram_clone/settings.json
+src/telegram_clone/clone_tracker.db*
 *.session
 *.session-journal
 __pycache__/
